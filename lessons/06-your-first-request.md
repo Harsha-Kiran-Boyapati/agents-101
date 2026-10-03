@@ -49,7 +49,7 @@ import os
 import requests
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
@@ -62,7 +62,7 @@ Run the cell (Ctrl + Enter, or Cmd + Enter on a Mac). You see the model name fro
 deepseek/deepseek-v4.1-flash
 ```
 
-`load_dotenv()` reads your `.env` file and puts each line into the environment. `os.environ` is a dictionary of everything in the environment, so `os.environ["OPENROUTER_API_KEY"]` gets your key. Your key is never typed in the notebook, which is the point. Print the model name, not the key.
+`load_dotenv()` reads your `.env` file and puts each line into the environment. `override=True` makes the values in `.env` win over any with the same name already set on your computer, so `.env` is the one place to change them. `os.environ` is a dictionary of everything in the environment, so `os.environ["OPENROUTER_API_KEY"]` gets your key. Your key is never typed in the notebook, which is the point. Print the model name, not the key.
 
 In the next cell, send the request:
 
