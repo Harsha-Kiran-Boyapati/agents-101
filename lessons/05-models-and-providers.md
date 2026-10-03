@@ -57,19 +57,20 @@ Start with a capable model, so you can see what is possible. If it works, try a 
 
 ## The model this course uses
 
-The lessons use `meta/muse-spark-1.3-contributor`, the contributor tier of Meta's Muse Spark 1.3, which OpenRouter describes as made for experimentation, learning and early agent work. At the time of writing:
+The lessons use `deepseek/deepseek-v4.1-flash`, DeepSeek's V4.1 Flash. At the time of writing:
 
-- It costs $0.10 per million input tokens and $0.20 per million output tokens.
 - It has a 1M-token window.
-- It accepts text, images, video and files.
+- It accepts text and images.
 - It supports tool calling.
-- Thinking is always on. You choose the effort, from `minimal` to `max`, but you cannot turn thinking off (Lesson 4).
-- Meta is its only provider, so the listed price is the price you pay.
+- It thinks by default. You can choose the effort (`low`, `high` or `max`) or turn thinking off (Lesson 4).
+- It answers short questions in a few seconds.
+
+It is an open-weight model, so many providers run it, DeepSeek among them, and their prices differ. The listed price is $0.30 per million input tokens and $1.20 per million output tokens, which is what most providers charge. The cheapest charge about 2 cents for input, and the most expensive about 45 cents for input and $1.80 for output. The provider that serves your request sets what you pay. Each short request in these lessons costs a few hundredths of a cent.
 
 The model name is stored in your `.env` file, next to your API key:
 
 ```
-OPENROUTER_MODEL=meta/muse-spark-1.3-contributor
+OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash
 ```
 
 The programs in this course read the model name from `OPENROUTER_MODEL`. To try another model, change that one line and nothing else. Use a model that supports tool calling. Other models may offer different effort levels or reject some settings, so check the model's page. Outputs will also differ from the ones in the lessons, because different models write differently, and because outputs vary from run to run (Lesson 1).

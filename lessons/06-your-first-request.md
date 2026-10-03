@@ -59,7 +59,7 @@ print(model)
 Run the cell (Ctrl + Enter, or Cmd + Enter on a Mac). You see the model name from your `.env` file:
 
 ```
-meta/muse-spark-1.3-contributor
+deepseek/deepseek-v4.1-flash
 ```
 
 `load_dotenv()` reads your `.env` file and puts each line into the environment. `os.environ` is a dictionary of everything in the environment, so `os.environ["OPENROUTER_API_KEY"]` gets your key. Your key is never typed in the notebook, which is the point. Print the model name, not the key.
@@ -156,10 +156,10 @@ You see something like:
 
 ```
 {
-  "prompt_tokens": 13,
-  "completion_tokens": 689,
-  "total_tokens": 702,
-  "cost": 0.0001391,
+  "prompt_tokens": 36,
+  "completion_tokens": 141,
+  "total_tokens": 177,
+  "cost": 0.000108,
   "is_byok": false,
   "prompt_tokens_details": {
     "cached_tokens": 0,
@@ -168,12 +168,12 @@ You see something like:
     "video_tokens": 0
   },
   "cost_details": {
-    "upstream_inference_cost": 0.0001391,
-    "upstream_inference_prompt_cost": 1.3e-06,
-    "upstream_inference_completions_cost": 0.0001378
+    "upstream_inference_cost": 0.000108,
+    "upstream_inference_prompt_cost": 6.48e-06,
+    "upstream_inference_completions_cost": 0.00010152
   },
   "completion_tokens_details": {
-    "reasoning_tokens": 643,
+    "reasoning_tokens": 135,
     "image_tokens": 0,
     "audio_tokens": 0
   }
@@ -192,14 +192,14 @@ print(usage["cost"])
 You see something like:
 
 ```
-13
-689
-643
-0.0001391
+36
+141
+135
+0.000108
 ```
 
 - `prompt_tokens` is what you sent. You wrote five words, and the count is more than that, because messages carry a few extra tokens of formatting.
-- `completion_tokens` is what the model produced. The reply was five words, but the count is in the hundreds, because it includes the model's thinking.
+- `completion_tokens` is what the model produced. The reply was five words, but the count is over a hundred, because it includes the model's thinking.
 - `reasoning_tokens` is the part of that spent thinking (Lesson 4). Most of the output is thinking, even for a five-word answer.
 - `cost` is the price of the request in US dollars. Here it is a hundredth of a cent. You are charged for the thinking tokens too (Lesson 2).
 

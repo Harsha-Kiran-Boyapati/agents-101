@@ -53,7 +53,7 @@ Put these two lines in it, with your key in place of `paste-your-key-here`:
 
 ```
 OPENROUTER_API_KEY=paste-your-key-here
-OPENROUTER_MODEL=meta/muse-spark-1.3-contributor
+OPENROUTER_MODEL=deepseek/deepseek-v4.1-flash
 ```
 
 The first line is your key. The second line is the name of the model the course programs use. Lesson 5 explains model names, and you can change this line later to try another model.

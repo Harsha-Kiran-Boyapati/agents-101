@@ -56,7 +56,7 @@ print(data["choices"][0]["message"]["content"])
 You see something like:
 
 ```
-Arrr, a token be a wee chunk o' text, matey!
+A token be a wee sign or chunk o' text that stands in for somethin' bigger, arr!
 ```
 
 The user asked a plain question. The system message decided how it was answered. In a real program, you write the system message and your user never sees it: it is where you describe the job the model is doing for you.
@@ -66,7 +66,7 @@ The user asked a plain question. The system message decided how it was answered.
 Send two separate requests:
 
 ```python
-first = chat([{"role": "user", "content": "My name is Asha."}])
+first = chat([{"role": "user", "content": "My name is Harsha."}])
 print(first["choices"][0]["message"]["content"])
 
 second = chat([{"role": "user", "content": "What is my name?"}])
@@ -76,8 +76,8 @@ print(second["choices"][0]["message"]["content"])
 You see something like:
 
 ```
-Hi Asha! Nice to meet you. How can I help you today?
-I don't know yet — you haven't told me!
+Nice to meet you, Harsha! How can I help you today?
+I don't know your name. You haven't told me.
 ```
 
 The second request held only the question, so the model had no way to know the name.
@@ -87,7 +87,7 @@ The second request held only the question, so the model had no way to know the n
 Keep the messages in a list. Add the model's reply to it as an `assistant` message, then add the next question:
 
 ```python
-messages = [{"role": "user", "content": "My name is Asha."}]
+messages = [{"role": "user", "content": "My name is Harsha."}]
 
 data = chat(messages)
 reply = data["choices"][0]["message"]["content"]
@@ -103,8 +103,8 @@ print(data["choices"][0]["message"]["content"])
 You see something like:
 
 ```
-Hi Asha! Nice to meet you. How can I help you today?
-Your name is Asha!
+Nice to meet you, Harsha! How can I help you today?
+Your name is Harsha.
 ```
 
 This time the request held all three messages, so the answer was in it.
@@ -113,9 +113,32 @@ The model cannot tell who wrote the `assistant` messages. Whatever is in the lis
 
 ## Build it
 
-A chat program is this pattern in a loop. Each turn, it adds what you type, sends the whole list, and adds the reply:
+A chat program is this pattern in a loop. Each turn, it adds what you type, sends the whole list, and adds the reply. A program you run again and again belongs in a `.py` file, not a notebook.
+
+In VS Code, create a file called `07_chat.py` in the `src` folder:
 
 ```python
+import json
+import os
+
+import requests
+from dotenv import load_dotenv
+
+load_dotenv()
+
+api_key = os.environ["OPENROUTER_API_KEY"]
+model = os.environ["OPENROUTER_MODEL"]
+
+
+def chat(messages):
+    response = requests.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"model": model, "messages": messages},
+    )
+    return response.json()
+
+
 messages = [
     {"role": "system", "content": "You are a helpful assistant. Keep answers to one or two sentences."},
 ]
@@ -132,43 +155,44 @@ while True:
 
     print("model:", reply)
     print("prompt tokens:", data["usage"]["prompt_tokens"])
+
+print(json.dumps(messages, indent=2))
 ```
 
-Run the cell. A box appears under it for you to type into. Type a message and press Enter. Type `quit` to stop.
+Open a terminal in VS Code (**Terminal → New Terminal**), move into `src` and run it:
+
+```bash
+cd src
+uv run 07_chat.py
+```
+
+Type a message and press Enter. Type `quit` to stop.
 
 A session looks something like this:
 
 ```
-you: Hi, I am Asha.
-model: Hi Asha, nice to meet you! How can I help you today?
-prompt tokens: 46
+you: Hi, I am Harsha.
+model: Hi Harsha! Nice to meet you. How can I help you today?
+prompt tokens: 52
 you: What is the capital of France?
 model: The capital of France is Paris.
-prompt tokens: 79
+prompt tokens: 80
 you: What is my name?
-model: Your name is Asha.
-prompt tokens: 101
+model: Your name is Harsha.
+prompt tokens: 96
 you: quit
 ```
 
 The prompt tokens go up every turn, because every request carries the whole conversation so far.
 
-When you have stopped, print the list to see what the model was sent:
-
-```python
-import json
-
-print(json.dumps(messages, indent=2))
-```
-
-You see the system message, then your messages and the model's replies, in order.
+After you type `quit`, the program prints the whole `messages` list: the system message, then your messages and the model's replies, in order. That list is everything the model was sent on the last turn.
 
 ## Exercise
 
-1. Change the system message so the model answers only in Telugu, or another language you know. Run the chat loop and ask it a few questions in English.
+1. Change the system message so the model answers only in Telugu, or another language you know. Run the chat program and ask it a few questions in English.
 2. Build a list in which an `assistant` message says `My favourite colour is green.`, followed by a `user` message asking `What is your favourite colour?`. Send it. What does the model answer?
-3. Run the chat loop for ten turns. By roughly how much do the prompt tokens grow each turn?
-4. In the chat loop, remove the line that appends the reply. Chat for a few turns. What changes?
+3. Run the chat program for ten turns. By roughly how much do the prompt tokens grow each turn?
+4. In `07_chat.py`, remove the line that appends the reply. Chat for a few turns. What changes?
 
 ## Left out on purpose
 
@@ -185,8 +209,11 @@ The request failed, so the response holds an error instead of a reply. Print `da
 **The model doesn't remember what I said.**
 Check that you append both your message and the model's reply to `messages`, and that you send `messages` itself, not a new list.
 
-**The chat loop won't stop.**
-Type `quit` in the box, in lowercase, and press Enter.
+**The chat program won't stop.**
+Type `quit` in lowercase and press Enter, or press Ctrl + C.
+
+**`No such file` when running `uv run 07_chat.py`.**
+The terminal is in the wrong folder. Run it from the `src` folder, and check the file is saved there as `07_chat.py`.
 
 ---
 
