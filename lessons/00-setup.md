@@ -45,15 +45,18 @@ You will use [OpenRouter](https://openrouter.ai). One OpenRouter key works with 
 
 Some OpenRouter models are free, with limits on how many requests you can send. Lesson 5 covers how to choose a model.
 
-## Step 3: Save the key in a file
+## Step 3: Save the key and the model in a file
 
 In VS Code, create a new file in the `agents-101` folder (not inside `src`) and name it `.env`. The name starts with a dot.
 
-Put this one line in it, with your key in place of `paste-your-key-here`:
+Put these two lines in it, with your key in place of `paste-your-key-here`:
 
 ```
 OPENROUTER_API_KEY=paste-your-key-here
+OPENROUTER_MODEL=meta/muse-spark-1.3-contributor
 ```
+
+The first line is your key. The second line is the name of the model the course programs use. Lesson 5 explains model names, and you can change this line later to try another model.
 
 No spaces around the `=`, and no quotes. Save the file.
 
