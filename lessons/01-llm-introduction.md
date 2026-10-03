@@ -88,6 +88,10 @@ Different LLMs differ in:
 
 A bigger, more capable model is usually slower and costs more. Lesson 5 covers choosing between them.
 
+## Watch
+
+Andrej Karpathy's talk [Intro to Large Language Models](https://www.youtube.com/watch?v=zjkBMFhNj_g) is a one-hour introduction to what an LLM is, how it is trained and how it is used. It covers the same ground as this lesson in more depth.
+
 ---
 
 Next: [Lesson 2: Tokens](02-tokens.md)
