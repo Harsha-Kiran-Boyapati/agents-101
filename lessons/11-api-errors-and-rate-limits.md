@@ -26,7 +26,7 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
-CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 hello = [{"role": "user", "content": "Say hi."}]
 ```
@@ -37,7 +37,7 @@ Break a request on purpose, one way at a time. First, a model that does not exis
 
 ```python
 response = requests.post(
-    CHAT_URL,
+    OPENROUTER_URL,
     headers={"Authorization": f"Bearer {api_key}"},
     json={"model": "deepseek/no-such-model", "messages": hello},
 )
@@ -56,14 +56,14 @@ The status code says what kind of failure it is, and `error` has a message sayin
 
 ```python
 response = requests.post(
-    CHAT_URL,
+    OPENROUTER_URL,
     headers={"Authorization": "Bearer sk-or-v1-wrong"},
     json={"model": model, "messages": hello},
 )
 print(response.status_code, response.json()["error"]["message"])
 
 response = requests.post(
-    CHAT_URL,
+    OPENROUTER_URL,
     headers={"Authorization": f"Bearer {api_key}"},
     json={"model": model, "messages": hello, "temperature": 5},
 )
@@ -97,7 +97,7 @@ A request can also fail without any status code: the network drops, or the serve
 ```python
 try:
     requests.post(
-        CHAT_URL,
+        OPENROUTER_URL,
         headers={"Authorization": f"Bearer {api_key}"},
         json={"model": model, "messages": hello},
         timeout=0.5,
@@ -178,7 +178,7 @@ Now on a request that is wrong:
 
 ```python
 try:
-    send(CHAT_URL, {"model": "deepseek/no-such-model", "messages": hello})
+    send(OPENROUTER_URL, {"model": "deepseek/no-such-model", "messages": hello})
 except RuntimeError as error:
     print("Gave up:", error)
 ```
@@ -192,7 +192,7 @@ Gave up: 400 {"error":{"message":"deepseek/no-such-model is not a valid model ID
 No retries: a `400` will not fix itself. And a request that works comes back on the first try:
 
 ```python
-data = send(CHAT_URL, {"model": model, "messages": hello})
+data = send(OPENROUTER_URL, {"model": model, "messages": hello})
 print(data["choices"][0]["message"]["content"])
 ```
 
@@ -217,7 +217,7 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
-CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 RETRY = [408, 429, 500, 502, 503, 504]
 
@@ -257,7 +257,7 @@ while True:
         break
     messages.append({"role": "user", "content": text})
     try:
-        data = send(CHAT_URL, {"model": model, "messages": messages})
+        data = send(OPENROUTER_URL, {"model": model, "messages": messages})
     except RuntimeError as error:
         print("The request failed:", error)
         messages.pop()

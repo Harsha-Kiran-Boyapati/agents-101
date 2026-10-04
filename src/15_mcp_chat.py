@@ -10,7 +10,7 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
-CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 request_id = 0
 
@@ -59,7 +59,7 @@ for script in ["14_clock_server.py", "14_notes_server.py"]:
 
 def chat(messages):
     response = requests.post(
-        CHAT_URL,
+        OPENROUTER_URL,
         headers={"Authorization": f"Bearer {api_key}"},
         json={"model": model, "messages": messages, "tools": tools},
     )

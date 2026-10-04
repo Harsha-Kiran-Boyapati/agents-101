@@ -8,7 +8,7 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
-CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 RETRY = [408, 429, 500, 502, 503, 504]
 
@@ -48,7 +48,7 @@ while True:
         break
     messages.append({"role": "user", "content": text})
     try:
-        data = send(CHAT_URL, {"model": model, "messages": messages})
+        data = send(OPENROUTER_URL, {"model": model, "messages": messages})
     except RuntimeError as error:
         print("The request failed:", error)
         messages.pop()
