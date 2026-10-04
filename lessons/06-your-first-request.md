@@ -53,6 +53,7 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
+CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 print(model)
 ```
 
@@ -64,11 +65,13 @@ deepseek/deepseek-v4.1-flash
 
 `load_dotenv()` reads your `.env` file and puts each line into the environment. `override=True` makes the values in `.env` win over any with the same name already set on your computer, so `.env` is the one place to change them. `os.environ` is a dictionary of everything in the environment, so `os.environ["OPENROUTER_API_KEY"]` gets your key. Your key is never typed in the notebook, which is the point. Print the model name, not the key.
 
+`CHAT_URL` holds the address of the chat completions endpoint. Every request in this course goes to it, so it is written once, here, and used by name everywhere else. A name in capitals marks a value that never changes while the program runs, called a **constant**.
+
 In the next cell, send the request:
 
 ```python
 response = requests.post(
-    "https://openrouter.ai/api/v1/chat/completions",
+    CHAT_URL,
     headers={"Authorization": f"Bearer {api_key}"},
     json={
         "model": model,
@@ -86,7 +89,7 @@ Run it. It takes a few seconds, because the model thinks before it answers (Less
 
 `200` means the request worked. Going through the code:
 
-- `requests.post` sends a `POST`. Its first argument is the URL.
+- `requests.post` sends a `POST`. Its first argument is the URL, `CHAT_URL`.
 - `headers` is a dictionary of headers. `Authorization: Bearer <key>` is how every request proves who it is from.
 - `json` is the body. `requests` turns the dictionary into JSON and sets `content-type: application/json` for you.
 - `"model"` names the model to use.
@@ -210,7 +213,7 @@ Wrap the request in a function that takes a question and returns the reply:
 ```python
 def ask(question):
     response = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
+        CHAT_URL,
         headers={"Authorization": f"Bearer {api_key}"},
         json={
             "model": model,

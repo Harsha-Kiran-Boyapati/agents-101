@@ -28,11 +28,12 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
+CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
 def chat(messages):
     response = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
+        CHAT_URL,
         headers={"Authorization": f"Bearer {api_key}"},
         json={"model": model, "messages": messages},
     )
@@ -43,23 +44,32 @@ Run it. Nothing is printed.
 
 ### The system message
 
-Send a system message and a user message together:
+Ask the same question twice, each time with a different system message:
 
 ```python
-data = chat([
-    {"role": "system", "content": "You are a pirate. Answer in one short sentence."},
-    {"role": "user", "content": "What is a token?"},
+question = {"role": "user", "content": "What is a token in AI?"}
+
+teacher = chat([
+    {"role": "system", "content": "You are a computer science teacher. Answer in one short sentence."},
+    question,
 ])
-print(data["choices"][0]["message"]["content"])
+baby = chat([
+    {"role": "system", "content": "You are a baby. Answer in one short sentence."},
+    question,
+])
+
+print(teacher["choices"][0]["message"]["content"])
+print(baby["choices"][0]["message"]["content"])
 ```
 
 You see something like:
 
 ```
-A token be a wee sign or chunk o' text that stands in for somethin' bigger, arr!
+A token is a basic unit of text—such as a word, subword, or character—that an AI model processes as input or output.
+Token is a little word-chunk that AI gobbles to learn how to talk.
 ```
 
-The user asked a plain question. The system message decided how it was answered. In a real program, you write the system message and your user never sees it: it is where you describe the job the model is doing for you.
+The user's question was the same both times. The system message alone decided how it was answered. In a real program, you write the system message and your user never sees it: it is where you describe the job the model is doing for you.
 
 ### The model forgets
 
@@ -128,11 +138,12 @@ load_dotenv(override=True)
 
 api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
+CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 
 
 def chat(messages):
     response = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
+        CHAT_URL,
         headers={"Authorization": f"Bearer {api_key}"},
         json={"model": model, "messages": messages},
     )
