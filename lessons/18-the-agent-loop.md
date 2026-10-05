@@ -381,7 +381,7 @@ you: quit
 
 The second question was answered from the conversation, with no tool: the first answer is still in `messages`.
 
-Because the agent asks for the next turn itself, it can do work you did not spell out. That is its value, and also its risk. This program stops only when the model decides to stop. If the model never decides, or keeps asking for tools that never help, the loop never ends, and every turn costs more than the last. Lesson 19 puts limits on the loop.
+Because the agent asks for the next turn itself, it can do work you did not spell out. That is its value, and also its risk. This program stops only when the model decides to stop. If the model never decides, or keeps asking for tools that never help, the loop never ends, and every turn costs more than the last. Lesson 20 puts limits on the loop.
 
 ## Exercise
 
@@ -393,7 +393,7 @@ Because the agent asks for the next turn itself, it can do work you did not spel
 
 ## Left out on purpose
 
-We didn't cover stopping an agent that goes wrong, limiting how many turns it takes, or how much it may spend. That is the next lesson. We also didn't cover running the tool calls of one turn at the same time, which would be faster when a turn reads several files.
+We didn't cover stopping an agent that goes wrong, limiting how many turns it takes, or how much it may spend. That comes in Lesson 20. We also didn't cover running the tool calls of one turn at the same time, which would be faster when a turn reads several files.
 
 ## Stuck?
 
@@ -411,4 +411,4 @@ Every tool call needs a `tool` message answering it, with the matching `tool_cal
 
 ---
 
-Next: [Lesson 19: Turn limits and stopping](19-turn-limits-and-stopping.md)
+Next: [Lesson 19: Session persistence](19-session-persistence.md)
