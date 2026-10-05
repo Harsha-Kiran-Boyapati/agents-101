@@ -354,6 +354,29 @@ Use a subagent for a job that reads much more than it returns: searching through
 
 A subagent can also have a different system message, different tools, even a different model from the main conversation: a cheap fast model for reading, a careful one for the conversation. In Part 3, both sides become loops, and a subagent becomes a full agent of its own.
 
+### Waiting, or not
+
+In everything above, the parent waits. The `delegate` call does not return until the subagent is done, and its result is the subagent's answer:
+
+```
+assistant: asks for delegate(task)
+           ... the subagent runs, and the parent waits ...
+tool:      the subagent's answer
+```
+
+That is the simple case, and it suits a job the parent needs the answer to before it can go on. When the parent has other work to do, or several subagents could run at once, the call can instead return straight away, and the answer arrives later as a new message:
+
+```
+assistant: asks for delegate(task, background=true)
+tool:      "Started task abc123. You will be notified when it finishes."
+           ... the parent carries on, or ends its turn; the subagent runs elsewhere ...
+user:      "Task abc123 finished: the subagent's answer"
+```
+
+Two messages instead of one, and there is a reason for it. The model's request for a tool needs a result before the next request (Lesson 13), so something has to come back at once. When the subagent finishes, no tool call is waiting any more, so the answer comes in as a message of its own.
+
+Coding agents such as Claude Code and opencode work this way for background subagents, and Codex has the parent ask for the result with a separate `wait` tool instead of being told. Building it yourself needs three things this lesson doesn't have: a way to run the subagent alongside the parent, somewhere to keep its answer, and a loop that can take a new message between steps. The loop comes in Part 3.
+
 ## Exercise
 
 1. In `17_subagent_chat.py`, ask two questions about different users. Does the main conversation's input grow by the size of the list each time, or only by the answers?
