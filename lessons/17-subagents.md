@@ -455,6 +455,18 @@ Two messages instead of one, and there is a reason for it. The model's request f
 
 Coding agents such as Claude Code and opencode work this way for background subagents, and Codex has the parent ask for the result with a separate `wait` tool instead of being told. Building it yourself needs three things this lesson doesn't have: a way to run the subagent alongside the parent, somewhere to keep its answer, and a loop that can take a new message between steps. The loop comes in Part 3.
 
+### One mechanism
+
+MCP servers, skills and subagents look like three separate ideas, but the model sees none of them as such. A request to the model has only two inputs that matter here: the **messages** and the **tools**. Everything in Part 2 is your program deciding what to put in those two.
+
+| Idea | What the model sees | What your program does when the model asks |
+|---|---|---|
+| A tool from an MCP server | an entry in the `tools` list | sends the request on to the server and returns its result |
+| A skill | a line in the system message, and a `load_skill` tool | returns the skill's instructions as the tool result |
+| A subagent | a `delegate` tool | runs another conversation with the model and returns its final answer |
+
+In every row, the model asks for a tool by name and gets back text in a `tool` message (Lesson 13). It cannot tell whether that text came from a function, a server, a file or another model. That is why tools are the central idea of the course so far, and why the loop in Part 3 only needs to handle tool calls.
+
 ## Exercise
 
 1. In `17_subagent_chat.py`, ask three questions about `server.log`, such as how many `INFO` lines it has. Does the main conversation's input grow by the size of the log each time, or only by the answers?

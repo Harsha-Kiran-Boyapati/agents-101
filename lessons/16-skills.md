@@ -6,6 +6,8 @@ The system message (Lesson 7) is where you tell the model how to do its job. Som
 
 A **skill** is a set of instructions the model loads only when it needs them. Each skill is a folder with a file called `SKILL.md`. The file starts with a short header giving the skill's `name` and a `description` of when to use it, and the instructions follow. The format was introduced by Anthropic in 2025 for its own agents, and other agent tools have since taken it up.
 
+A skill is not a new kind of thing for the model to understand. It reaches the model in two ordinary ways: as a few lines of text in the system message, and through a tool that returns the instructions when asked.
+
 The trick is in what the model sees. The system message lists only the name and description of each skill, a line or two each. When a request matches a description, the model asks for the skill with a tool, and your program sends back the full instructions. The rest stay on disk.
 
 ## Try it

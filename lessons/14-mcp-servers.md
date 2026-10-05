@@ -6,6 +6,8 @@ The tools in Lesson 13 live inside one program. A second program that wants them
 
 The **Model Context Protocol (MCP)** solves this. It is an open standard, introduced by Anthropic in 2024, for putting tools in a separate program, called an **MCP server**, that any app which speaks MCP can connect to and use. Many AI apps and editors speak it, so a tool written once as an MCP server works in all of them, and there are already MCP servers for many services you may want an agent to use, file access among them.
 
+To the model, a tool from an MCP server is an ordinary tool, the same kind as in Lesson 13. MCP changes where the tool lives and how your program reaches it, not what the model sees. Lesson 15 shows this.
+
 The program that connects to a server is the **client**. They talk by sending JSON messages back and forth. A local server runs as a separate program that the client starts, and the messages travel through that program's input and output, one message per line. Servers can also run on another computer and be reached over HTTP; this lesson uses a local one.
 
 This lesson writes a server, and then talks to it by hand, to see the messages. Lesson 15 gives its tools to a model.
