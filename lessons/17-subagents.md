@@ -491,4 +491,4 @@ It cannot, unless `read_file` is in the main conversation's tools. Check that th
 
 ---
 
-Next: [Lesson 18: The agent loop](18-the-agent-loop.md)
+Next: [Lesson 18: Agent loop](18-agent-loop.md)
