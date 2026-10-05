@@ -15,6 +15,17 @@ Likely shape: talk through a hypothetical k8s sandbox, improve it step by step, 
 - What a sandbox restricts: files, network, secrets, time and resources.
 - One sandbox per session.
 
+## Requirements come from the application
+
+Security is the requirement every sandbox shares. The rest depend on the kind of agentic application, and they pull against each other.
+
+- **Latency:** an interactive agent needs a sandbox fast, because a user is waiting. A background job can take longer to start.
+- **Persistence:** a vibe-coding project must survive days. A one-off data-analysis run can be thrown away.
+- **Cost:** a vibe-coding sandbox sits idle between a user's messages. An agent that runs a command and finishes does not.
+- **Network:** vibe coding needs to install packages and serve a preview. A code interpreter should probably have no network at all.
+- Trade-offs: keeping sandboxes warm cuts latency but costs money; snapshotting and stopping saves money but adds restore time.
+- Examples to compare: a vibe-coding platform, a code interpreter for data analysis, a coding agent working on a repo, a long-running background agent.
+
 ## A naive sandbox on k8s (hypothetical)
 
 - One pod per session; the tools run inside it.
