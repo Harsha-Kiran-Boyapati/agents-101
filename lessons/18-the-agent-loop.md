@@ -6,7 +6,7 @@ The chat program in Lesson 13 ran one round of tools. The model asked for a tool
 
 What the agent does for one prompt is a **turn**: it starts with your prompt and continues until the agent finishes its task and gives a final answer. A turn can take several rounds with the model and its tools.
 
-The **loop** is how a turn is implemented. Ask the model. If it asks for tools, run them, add the results, and ask again. When it answers without asking for a tool, the turn is over. Each trip round the loop is a **step**: one request to the model, plus the tool calls that request asks for. A turn is made of one or more steps.
+The **loop** is how a turn is implemented. Ask the model. If it asks for tools, run them, add the results, and ask again. When it answers without asking for a tool, the turn is over. Each trip round the loop makes one **LLM call**: one request to the model. If the model asks for tools, your program runs them, and those are **tool calls**. A turn is made of one or more LLM calls.
 
 That is all an **agent** is: a model, some tools, and a loop that carries out a turn. There is no special model and no new API. Everything you have built so far was an agent waiting for a loop.
 
@@ -164,13 +164,13 @@ def run_agent(question):
         {"role": "system", "content": "You are a helpful assistant. You work in a workspace folder."},
         {"role": "user", "content": question},
     ]
-    step = 0
+    llm_calls = 0
     while True:
         data = chat(messages, {"tools": tools})
         message = data["choices"][0]["message"]
         messages.append(message)
-        step = step + 1
-        print(f"step {step}: {data['usage']['prompt_tokens']} input tokens")
+        llm_calls = llm_calls + 1
+        print(f"LLM call {llm_calls}: {data['usage']['prompt_tokens']} input tokens")
 
         if not message.get("tool_calls"):
             return message["content"], messages
@@ -190,7 +190,7 @@ Read it from the top:
 
 That is the same round trip as Lesson 13. The only new thing is that it repeats.
 
-### A task with two steps
+### A task with two tools
 
 ```python
 answer, messages = run_agent("Read meeting.txt and write a one-line summary of it to summary.txt.")
@@ -200,19 +200,19 @@ print(answer)
 You see something like:
 
 ```
-step 1: 490 input tokens
+LLM call 1: 490 input tokens
    read_file {"path": "meeting.txt"} -> Shop meeting, Friday We agreed to open o
-step 2: 580 input tokens
+LLM call 2: 580 input tokens
    write_file {"path": "summary.txt", "content": "The shop will open on Sundays, ...\n"} -> Wrote 107 characters to summary.txt
-step 3: 687 input tokens
+LLM call 3: 687 input tokens
 Done. I read `meeting.txt` and wrote this one-line summary to `summary.txt`:
 
 > The shop will open on Sundays, Ravi will order a new signboard by Friday, and rent is going up next month.
 ```
 
-Step 1 asked for `read_file`. Step 2 saw the contents and asked for `write_file`. Step 3 saw that the write worked and answered. The whole run was one turn, made of three steps. The model decided each move itself: nobody told it to read first and then write.
+LLM call 1 asked for `read_file`. LLM call 2 saw the contents and asked for `write_file`. LLM call 3 saw that the write worked and answered. The whole run was one turn, made of three LLM calls. The model decided each move itself: nobody told it to read first and then write.
 
-### A task with more steps
+### A task with more calls
 
 Give it a bigger job:
 
@@ -224,16 +224,16 @@ print(answer)
 You see something like:
 
 ```
-step 1: 517 input tokens
+LLM call 1: 517 input tokens
    list_files {} -> ideas.txt meeting.txt plan.txt summary.t
-step 2: 575 input tokens
+LLM call 2: 575 input tokens
    read_file {"path": "ideas.txt"} -> Ideas Sell tea in paper cups. Start a lo
    read_file {"path": "meeting.txt"} -> Shop meeting, Friday We agreed to open o
    read_file {"path": "plan.txt"} -> Plan Paint the shop in March. Hire one m
    read_file {"path": "summary.txt"} -> The shop will open on Sundays, Ravi will
-step 3: 844 input tokens
+LLM call 3: 844 input tokens
    write_file {"path":"index.txt","content":"ideas.txt - A list of business ideas ...\nmeeting.txt - Notes from a Friday shop meeting ...\n..."} -> Wrote 430 characters to index.txt
-step 4: 1026 input tokens
+LLM call 4: 1026 input tokens
 I've created `index.txt`. It lists each of the four other `.txt` files with a dash and a one-line summary:
 
 - **ideas.txt** – business ideas (tea in paper cups, loyalty card, shelf of notebooks and pens)
@@ -244,7 +244,7 @@ I've created `index.txt`. It lists each of the four other `.txt` files with a da
 `index.txt` itself is excluded, as requested.
 ```
 
-The agent had to work out the job for itself. It listed the files, read every file it found in one step, wrote the index in the next, and then answered. Notice that it found `summary.txt`, the file the first task left behind, and put that in the index too. The workspace is memory the agent shares between tasks, and it holds the results of earlier ones.
+The agent had to work out the job for itself. It listed the files, read every file it found in one LLM call, wrote the index in the next, and then answered. Notice that it found `summary.txt`, the file the first task left behind, and put that in the index too. The workspace is memory the agent shares between tasks, and it holds the results of earlier ones.
 
 Look at what is in `index.txt` now:
 
@@ -261,9 +261,9 @@ plan.txt - A short plan to paint the shop in March and hire one more helper in A
 summary.txt - A one-sentence summary of the shop meeting decisions and the upcoming rent increase.
 ```
 
-### What a step costs
+### What an LLM call costs
 
-Look at the input tokens in the two runs. They go up at every step: 490, 580 and 687 in the first run, and 517, 575, 844 and 1,026 in the second. Each request carries the whole conversation so far, so every step re-reads everything before it, the file contents included (Lessons 3 and 10). An agent with 20 steps and long files costs far more than 20 times a single request.
+Look at the input tokens in the two runs. They go up with every LLM call: 490, 580 and 687 in the first run, and 517, 575, 844 and 1,026 in the second. Each request carries the whole conversation so far, so every LLM call re-reads everything before it, the file contents included (Lessons 3 and 10). An agent that makes 20 LLM calls with long files costs far more than 20 times a single request.
 
 Look at the conversation itself, the list of messages the second run ended with:
 
@@ -329,25 +329,25 @@ while True:
         break
     messages.append({"role": "user", "content": text})
 
-    step = 0
+    llm_calls = 0
     while True:
         data = chat(messages)
         message = data["choices"][0]["message"]
         messages.append(message)
-        step = step + 1
+        llm_calls = llm_calls + 1
 
         if not message.get("tool_calls"):
             break
 
         for call in message["tool_calls"]:
             result = run_tool(call)
-            print("  [ step", step, call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "), "]")
+            print("  [ LLM call", llm_calls, call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "), "]")
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
 
     print("model:", message["content"])
 ```
 
-There are two loops now. The outer one is the conversation: it waits for you to type, and goes round once per turn. The inner one is the agent: it goes round once per step, until the model answers. `break` ends the inner loop when the model gives its answer, and the program carries on to print it.
+There are two loops now. The outer one is the conversation: it waits for you to type, and goes round once per turn. The inner one is the agent: it goes round once per LLM call, until the model answers. `break` ends the inner loop when the model gives its answer, and the program carries on to print it.
 
 Run it from the `src` folder:
 
@@ -359,12 +359,12 @@ A session looks something like:
 
 ```
 you: Write index.txt with one line per .txt file in the workspace (not index.txt itself): the name, a dash, and a one-line summary.
-  [ step 1 list_files {} -> ideas.txt index.txt meeting.txt plan.txt ]
-  [ step 2 read_file {"path":"ideas.txt"} -> Ideas Sell tea in paper cups. Start a lo ]
-  [ step 2 read_file {"path":"meeting.txt"} -> Shop meeting, Friday We agreed to open o ]
-  [ step 2 read_file {"path":"plan.txt"} -> Plan Paint the shop in March. Hire one m ]
-  [ step 2 read_file {"path":"summary.txt"} -> The shop will open on Sundays, Ravi will ]
-  [ step 3 write_file {"path": "index.txt", "content": "ideas.txt - Business ideas: ..."} -> Wrote 442 characters to index.txt ]
+  [ LLM call 1 list_files {} -> ideas.txt index.txt meeting.txt plan.txt ]
+  [ LLM call 2 read_file {"path":"ideas.txt"} -> Ideas Sell tea in paper cups. Start a lo ]
+  [ LLM call 2 read_file {"path":"meeting.txt"} -> Shop meeting, Friday We agreed to open o ]
+  [ LLM call 2 read_file {"path":"plan.txt"} -> Plan Paint the shop in March. Hire one m ]
+  [ LLM call 2 read_file {"path":"summary.txt"} -> The shop will open on Sundays, Ravi will ]
+  [ LLM call 3 write_file {"path": "index.txt", "content": "ideas.txt - Business ideas: ..."} -> Wrote 442 characters to index.txt ]
 model: Wrote `index.txt` with one line per .txt file (excluding itself):
 
 - `ideas.txt` - Business ideas: tea in paper cups, loyalty card, notebook/pen shelf.
@@ -383,19 +383,19 @@ you: quit
 
 The second question was answered from the conversation, with no tool: the first answer is still in `messages`.
 
-Because the agent asks for the next step itself, it can do work you did not spell out. That is its value, and also its risk. This program stops only when the model decides to stop. If the model never decides, or keeps asking for tools that never help, the loop never ends, and every step costs more than the last. Lesson 20 puts limits on the loop.
+Because the agent asks for the next move itself, it can do work you did not spell out. That is its value, and also its risk. This program stops only when the model decides to stop. If the model never decides, or keeps asking for tools that never help, the loop never ends, and every LLM call costs more than the last. Lesson 20 puts limits on the loop.
 
 ## Exercise
 
-1. Ask `18_agent.py` to `Read every file in the workspace and write a file called all.txt with all their contents joined together.` How many steps does it take?
+1. Ask `18_agent.py` to `Read every file in the workspace and write a file called all.txt with all their contents joined together.` How many LLM calls does it take?
 2. Ask it to read a file that does not exist, and then to write a file saying what happened. What does the agent do after the error?
-3. Ask the same question twice in a row, such as the index task. Does the agent take the same steps both times? Why might it not?
-4. In `18_agent_loop`, print the length of `messages` after each step. How fast does it grow?
+3. Ask the same question twice in a row, such as the index task. Does the agent make the same tool calls both times? Why might it not?
+4. In `18_agent_loop`, print the length of `messages` after each LLM call. How fast does it grow?
 5. Take away the `write_file` tool by giving the loop only the first two items of `tools`, and ask for the index file. What does the agent do?
 
 ## Left out on purpose
 
-We didn't cover stopping an agent that goes wrong, limiting how many steps it takes, or how much it may spend. That comes in Lesson 20. We also didn't cover running the tool calls of one step at the same time, which would be faster when a step reads several files.
+We didn't cover stopping an agent that goes wrong, limiting how many LLM calls it makes, or how much it may spend. That comes in Lesson 20. We also didn't cover running the tool calls of one LLM call at the same time, which would be faster when it reads several files.
 
 ## Stuck?
 
@@ -403,12 +403,12 @@ We didn't cover stopping an agent that goes wrong, limiting how many steps it ta
 Python looks for `file_tools.py` in the folder you run from. Run the program from the `src` folder, and check that the file is saved there with that exact name.
 
 **The program never finishes.**
-The model keeps asking for tools. Stop it with Ctrl + C, then read the `step` lines to see what it keeps doing.
+The model keeps asking for tools. Stop it with Ctrl + C, then read the `LLM call` lines to see what it keeps doing.
 
 **`KeyError: 'choices'`.**
 The request failed, so the response holds an error. Print `data` to read it (Lesson 11).
 
-**The status code is `400` after the first step.**
+**The status code is `400` after the first LLM call.**
 Every tool call needs a `tool` message answering it, with the matching `tool_call_id`, right after the model's message. Check that you append the model's message first and one result for each item in `tool_calls`.
 
 ---

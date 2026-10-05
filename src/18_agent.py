@@ -31,19 +31,19 @@ while True:
         break
     messages.append({"role": "user", "content": text})
 
-    step = 0
+    llm_calls = 0
     while True:
         data = chat(messages)
         message = data["choices"][0]["message"]
         messages.append(message)
-        step = step + 1
+        llm_calls = llm_calls + 1
 
         if not message.get("tool_calls"):
             break
 
         for call in message["tool_calls"]:
             result = run_tool(call)
-            print("  [ step", step, call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "), "]")
+            print("  [ LLM call", llm_calls, call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "), "]")
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
 
     print("model:", message["content"])
