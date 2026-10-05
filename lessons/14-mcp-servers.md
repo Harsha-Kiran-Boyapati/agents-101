@@ -49,7 +49,7 @@ server.run()
 - `MCPServer("clock")` makes a server called `clock`.
 - `@server.tool()` above a function makes it a tool of the server. Lines starting with `@` like this are called **decorators**: they hand the function below them to something else, here to the server.
 - The text in triple quotes under each function, its **docstring**, becomes the tool's description.
-- The **type hints** (Python 101, Lesson 20) say what each argument is; `timezone: str` makes `timezone` a string in the schema.
+- The **type hints** say what each argument is; `timezone: str` makes `timezone` a string in the schema.
 - `server.run()` starts the server and waits for messages.
 
 There is no schema in the file. The `mcp` package writes it from the function's name, type hints and docstring.

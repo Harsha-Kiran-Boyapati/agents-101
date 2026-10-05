@@ -38,7 +38,7 @@ def chat(messages, settings):
 
 ### A big tool result
 
-The practice server from Python 101 has a list of 200 to-dos. Make a tool that returns all of it:
+`jsonplaceholder.typicode.com` is a free practice server that returns made-up data, including a list of 200 to-dos. Make a tool that returns all of it:
 
 ```python
 def get_todos():

@@ -2,7 +2,7 @@
 
 ## The idea
 
-You talk to an LLM by sending an HTTP request (Lesson 1). If HTTP or the `requests` package is new to you, Python 101 covers both in Lessons 21 and 22.
+You talk to an LLM by sending an HTTP request (Lesson 1). This lesson sends one from Python with the `requests` package.
 
 The request goes to the chat completions endpoint:
 
@@ -146,7 +146,7 @@ assistant
 
 `finish_reason` says why the model stopped. `stop` means it finished its answer (Lesson 1). The reply's role is `assistant`, which is the name for the model's side of a conversation.
 
-Now `usage`. Print the whole block first. `json.dumps` with `indent=2` (Python 101, Lesson 16) lays out the nested dictionaries so they are easy to read:
+Now `usage`. Print the whole block first. `json.dumps` with `indent=2` lays out the nested dictionaries so they are easy to read:
 
 ```python
 import json
