@@ -2,7 +2,7 @@
 
 ## The idea
 
-Lesson 16 kept instructions out of the conversation until they were needed. Tool results need the same care. When a tool returns a lot of text, such as a long file or a big list, all of it goes into the conversation as a `tool` message. It stays there, and every later request carries it again (Lesson 10), even when the question it answered was settled long ago.
+Lesson 16 kept instructions out of the conversation until they were needed. Tool results need the same care. When a tool returns a lot of text, such as a long file, all of it goes into the conversation as a `tool` message. It stays there, and every later request carries it again (Lesson 10), even when the question it answered was settled long ago.
 
 A **subagent** keeps that text out. It is a separate conversation with the model, with its own system message and its own tools, that your program starts to do one job. The main conversation hands it a task through a tool, the subagent does the work in its own conversation, and only its final answer comes back as the tool's result. The long text is read in the subagent's conversation, which is thrown away when the job is done.
 
@@ -13,6 +13,7 @@ In the `src` folder, start a notebook called `17_subagents`. In the first cell:
 ```python
 import json
 import os
+import random
 
 import requests
 from dotenv import load_dotenv
@@ -36,34 +37,77 @@ def chat(messages, settings):
     return response.json()
 ```
 
-### A big tool result
+### A big file
 
-`jsonplaceholder.typicode.com` is a free practice server that returns made-up data, including a list of 200 to-dos. Make a tool that returns all of it:
+You need a long file. Write one: a server log of 400 lines, mostly routine, with three errors hidden in it:
 
 ```python
-def get_todos():
-    return requests.get("https://jsonplaceholder.typicode.com/todos").text
+random.seed(1)
+messages_seen = ["request served", "cache hit", "user logged in", "file saved", "health check ok"]
+errors = {87: "payment failed for order 5521", 203: "database connection lost", 341: "payment failed for order 5588"}
 
+lines = []
+for i in range(400):
+    if i in errors:
+        lines.append(f"request {1000 + i}: ERROR {errors[i]}")
+    else:
+        lines.append(f"request {1000 + i}: INFO {random.choice(messages_seen)}")
 
-todos_tool = {
-    "type": "function",
-    "function": {
-        "name": "get_todos",
-        "description": "Get the whole to-do list, as JSON. Each to-do has a userId, an id, a title and whether it is completed.",
-        "parameters": {"type": "object", "properties": {}},
-    },
-}
+os.makedirs("workspace", exist_ok=True)
+with open("workspace/server.log", "w") as file:
+    file.write("\n".join(lines) + "\n")
 
-print(len(get_todos()), "characters")
+print(lines[0])
+print(lines[87])
+print(len("\n".join(lines)), "characters")
 ```
 
 You see:
 
 ```
-24311 characters
+request 1000: INFO cache hit
+request 1087: ERROR payment failed for order 5521
+13059 characters
 ```
 
-`.text` is the body of the response as text, without turning it into a dictionary, since it goes to the model as text anyway. An empty `properties` means the tool takes no arguments.
+`random.seed(1)` makes the random choices the same every time, so everyone gets the same file. The errors are the lines for requests 1087, 1203 and 1341. Spotting three lines in 400 is tedious for a person and easy for a program.
+
+Now the tool that reads it, with the same workspace guard as Lesson 13:
+
+```python
+WORKSPACE = os.path.abspath("workspace")
+
+
+def safe_path(name):
+    path = os.path.abspath(os.path.join(WORKSPACE, name))
+    if path != WORKSPACE and not path.startswith(WORKSPACE + os.sep):
+        raise ValueError("that path is outside the workspace")
+    return path
+
+
+def read_file(path):
+    with open(safe_path(path)) as file:
+        return file.read()
+
+
+read_file_tool = {
+    "type": "function",
+    "function": {
+        "name": "read_file",
+        "description": "Read a text file from the workspace folder and return its contents. Use this whenever the user asks about a file.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "The file's name, such as notes.txt, inside the workspace folder.",
+                },
+            },
+            "required": ["path"],
+        },
+    },
+}
+```
 
 Write the round trip from Lesson 13 as a function, so it can be used for more than one conversation. It sends the messages, runs any tools the model asks for, asks again, and returns the answer and the `usage` of the last request:
 
@@ -83,29 +127,33 @@ def run_round(messages, tools):
 
 def run_tool(call):
     name = call["function"]["name"]
+    arguments = json.loads(call["function"]["arguments"])
     print("[", name, call["function"]["arguments"], "]")
-    if name == "get_todos":
-        return get_todos()
-    return "Error: there is no tool called " + name
+    try:
+        if name == "read_file":
+            return read_file(arguments["path"])
+        return "Error: there is no tool called " + name
+    except Exception as error:
+        return "Error: " + str(error)
 ```
 
 ### Reading it in the main conversation
 
-Ask a question that needs the list, and then a follow-up that does not:
+Ask a question that needs the file, and then a follow-up that does not:
 
 ```python
-question = "Which of user 5's to-dos are not finished yet? List their titles."
+question = "Which errors are in server.log? Give each one's request number and what went wrong."
 
 messages = [
     {"role": "system", "content": "You are a helpful assistant."},
     {"role": "user", "content": question},
 ]
-answer, usage = run_round(messages, [todos_tool])
+answer, usage = run_round(messages, [read_file_tool])
 print(answer)
 print(usage["prompt_tokens"], "input tokens")
 
 messages.append({"role": "user", "content": "Thanks. How many is that?"})
-answer, usage = run_round(messages, [todos_tool])
+answer, usage = run_round(messages, [read_file_tool])
 print(answer)
 print(usage["prompt_tokens"], "input tokens")
 ```
@@ -113,33 +161,38 @@ print(usage["prompt_tokens"], "input tokens")
 You see something like:
 
 ```
-[ get_todos {} ]
-Here are user 5's to-dos that are **not finished** (completed = false):
+[ read_file {"path": "server.log"} ]
+There are **3 errors** in `server.log`:
 
-1. **voluptates eum voluptas et dicta** (id 82)
-2. **sunt veritatis ut voluptate** (id 84)
-...
-8. **excepturi a et neque qui expedita vel voluptate** (id 100)
+| Request # | What went wrong |
+|-----------|-----------------|
+| 1087 | Payment failed for order 5521 |
+| 1203 | Database connection lost |
+| 1341 | Payment failed for order 5588 |
 
-That's 8 unfinished to-dos out of user 5's 20 total.
-8641 input tokens
-That's **8** unfinished to-dos for user 5.
-9116 input tokens
+Everything else in the log (requests 1000–1399) is INFO-level activity such as cache hits, health checks, file saves, logins, and served requests.
+4183 input tokens
+That's **3 errors** total:
+
+1. Request 1087 — payment failed for order 5521
+2. Request 1203 — database connection lost
+3. Request 1341 — payment failed for order 5588
+4339 input tokens
 ```
 
-The answer is right. But the follow-up, a question about one number, read thousands of tokens: the whole list is in the history, and every request from now on carries it.
+The answer is right: the three errors are requests 1087, 1203 and 1341, as you can check in the file. But the follow-up, a question about one number, read 4,339 tokens: the whole log is in the history, and every request from now on carries it.
 
 ### Handing it to a subagent
 
-Now give the main conversation no `get_todos` tool at all. Instead, give it a `delegate` tool, which hands a task to a subagent. The subagent is a function that starts a fresh conversation, with its own system message and the `get_todos` tool, runs the round trip, and returns only the answer:
+Now give the main conversation no `read_file` tool at all. Instead, give it a `delegate` tool, which hands a task to a subagent. The subagent is a function that starts a fresh conversation, with its own system message and the `read_file` tool, runs the round trip, and returns only the answer:
 
 ```python
 def subagent(task):
     messages = [
-        {"role": "system", "content": "You answer questions about a to-do list. Use the get_todos tool to read it. Reply with the answer only."},
+        {"role": "system", "content": "You answer questions about files in the workspace. Use the read_file tool to read them. Reply with the answer only."},
         {"role": "user", "content": task},
     ]
-    answer, usage = run_round(messages, [todos_tool])
+    answer, usage = run_round(messages, [read_file_tool])
     print("  [ subagent read", usage["prompt_tokens"], "input tokens ]")
     return answer
 
@@ -148,7 +201,7 @@ delegate_tool = {
     "type": "function",
     "function": {
         "name": "delegate",
-        "description": "Hand a task about the to-do list to a helper who can read the list. The helper sees only the task you write, so include everything it needs. Returns the helper's answer.",
+        "description": "Hand a task about the files in the workspace to a helper who can read them. The helper sees only the task you write, so include everything it needs, such as the file name. Returns the helper's answer.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -164,11 +217,14 @@ def run_tool(call):
     name = call["function"]["name"]
     arguments = json.loads(call["function"]["arguments"])
     print("[", name, call["function"]["arguments"], "]")
-    if name == "get_todos":
-        return get_todos()
-    if name == "delegate":
-        return subagent(arguments["task"])
-    return "Error: there is no tool called " + name
+    try:
+        if name == "read_file":
+            return read_file(arguments["path"])
+        if name == "delegate":
+            return subagent(arguments["task"])
+        return "Error: there is no tool called " + name
+    except Exception as error:
+        return "Error: " + str(error)
 ```
 
 This `run_tool` replaces the one above: it also knows `delegate`. The subagent uses the same `run_round` as the main conversation; the only differences are its messages and its tools.
@@ -193,29 +249,30 @@ print(usage["prompt_tokens"], "input tokens")
 You see something like:
 
 ```
-[ delegate {"task":"Look at the to-do list for user 5. Find all to-dos belonging to user 5 that are NOT finished (i.e., not marked complete/done). List the titles of those unfinished to-dos. If there are none, say so explicitly."} ]
-[ get_todos {} ]
-  [ subagent read 8677 input tokens ]
-Here are user 5's to-dos that are **not finished yet**:
+[ delegate {"task": "Read the file server.log in the workspace. Find every error entry ... Provide the results as a list."} ]
+[ read_file {"path": "server.log"} ]
+  [ subagent read 4259 input tokens ]
+Here are the errors in **server.log**:
 
-1. voluptates eum voluptas et dicta
-2. sunt veritatis ut voluptate
-...
-8. excepturi a et neque qui expedita vel voluptate
+| # | Request | What went wrong |
+|---|---------|-----------------|
+| 1 | **1087** | Payment failed for order 5521 |
+| 2 | **1203** | Database connection lost |
+| 3 | **1341** | Payment failed for order 5588 |
 
-That's a total of **8 unfinished to-dos**.
-619 input tokens
-That's **8** unfinished to-dos for user 5.
-777 input tokens
+That's all three error entries — everything else in the log is INFO-level (cache hits, health checks, requests served, files saved, user logins). Note that the log doesn't include timestamps, so the request numbers are the only way to identify each entry.
+666 input tokens
+That's **3 errors** total.
+814 input tokens
 ```
 
-The same answer. The main model wrote a task for the subagent, in its own words, and the subagent read the whole list. But only the eight titles came back into the main conversation, so the follow-up read 777 tokens instead of 9,116.
+The same answer. The main model wrote a task for the subagent, in its own words, and the subagent read the whole log. But only the three errors came back into the main conversation, so the follow-up read 814 tokens instead of 4,339.
 
-The list was still read once, by the subagent, and you paid for that. A subagent does not make the first question cheaper: it adds a request. It saves on everything after it, and keeps the main conversation about the conversation, not about the raw material.
+The log was still read once, by the subagent, and you paid for that. A subagent does not make the first question cheaper: it adds a request. It saves on everything after it, and keeps the main conversation about the conversation, not about the raw material.
 
 ## Build it
 
-A chat program whose only tool is a subagent. In the `src` folder, create `17_subagent_chat.py`:
+A chat program whose only tool is a subagent. It reads `workspace/server.log`, which the notebook above wrote, so run the notebook first. In the `src` folder, create `17_subagent_chat.py`:
 
 ```python
 import json
@@ -230,12 +287,23 @@ api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-todos_tool = {
+WORKSPACE = os.path.abspath("workspace")
+
+read_file_tool = {
     "type": "function",
     "function": {
-        "name": "get_todos",
-        "description": "Get the whole to-do list, as JSON. Each to-do has a userId, an id, a title and whether it is completed.",
-        "parameters": {"type": "object", "properties": {}},
+        "name": "read_file",
+        "description": "Read a text file from the workspace folder and return its contents. Use this whenever the user asks about a file.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string",
+                    "description": "The file's name, such as notes.txt, inside the workspace folder.",
+                },
+            },
+            "required": ["path"],
+        },
     },
 }
 
@@ -243,7 +311,7 @@ delegate_tool = {
     "type": "function",
     "function": {
         "name": "delegate",
-        "description": "Hand a task about the to-do list to a helper who can read the list. The helper sees only the task you write, so include everything it needs. Returns the helper's answer.",
+        "description": "Hand a task about the files in the workspace to a helper who can read them. The helper sees only the task you write, so include everything it needs, such as the file name. Returns the helper's answer.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -264,6 +332,13 @@ def chat(messages, tools):
     return response.json()
 
 
+def safe_path(name):
+    path = os.path.abspath(os.path.join(WORKSPACE, name))
+    if path != WORKSPACE and not path.startswith(WORKSPACE + os.sep):
+        raise ValueError("that path is outside the workspace")
+    return path
+
+
 def run_round(messages, tools):
     data = chat(messages, tools)
     message = data["choices"][0]["message"]
@@ -279,10 +354,10 @@ def run_round(messages, tools):
 
 def subagent(task):
     messages = [
-        {"role": "system", "content": "You answer questions about a to-do list. Use the get_todos tool to read it. Reply with the answer only."},
+        {"role": "system", "content": "You answer questions about files in the workspace. Use the read_file tool to read them. Reply with the answer only."},
         {"role": "user", "content": task},
     ]
-    message, usage = run_round(messages, [todos_tool])
+    message, usage = run_round(messages, [read_file_tool])
     print("  [ subagent read", usage["prompt_tokens"], "input tokens ]")
     return message["content"]
 
@@ -290,16 +365,20 @@ def subagent(task):
 def run_tool(call):
     name = call["function"]["name"]
     arguments = json.loads(call["function"]["arguments"])
-    if name == "get_todos":
-        return requests.get("https://jsonplaceholder.typicode.com/todos").text
-    if name == "delegate":
-        print("  [ delegating:", arguments["task"], "]")
-        return subagent(arguments["task"])
-    return "Error: there is no tool called " + name
+    try:
+        if name == "read_file":
+            with open(safe_path(arguments["path"])) as file:
+                return file.read()
+        if name == "delegate":
+            print("  [ delegating:", arguments["task"], "]")
+            return subagent(arguments["task"])
+        return "Error: there is no tool called " + name
+    except Exception as error:
+        return "Error: " + str(error)
 
 
 messages = [
-    {"role": "system", "content": "You are a helpful assistant. Keep answers short."},
+    {"role": "system", "content": "You are a helpful assistant. Keep answers short. To answer a question about a file, delegate once, asking for everything you need in that one task, then answer from the result."},
 ]
 
 while True:
@@ -327,30 +406,29 @@ uv run 17_subagent_chat.py
 A session looks something like:
 
 ```
-you: Which of user 5's to-dos are not finished yet?
-  [ delegating: Look at user 5's to-do list and report which of their to-dos are not finished (i.e., not marked as completed/done). List each unfinished to-do item, including any details like title, due date, or priority if available. ]
-  [ subagent read 8677 input tokens ]
-model: User 5 has 8 unfinished to-dos (out of 20):
+you: Which errors are in server.log?
+  [ delegating: Read the file server.log in the workspace. Report every error entry you find: quote each error line exactly (or the key message), and give its line number and any timestamp/severity present. Also state the total number of error lines, and if the file does not exist or contains no errors, say so explicitly. ]
+  [ subagent read 4248 input tokens ]
+model: server.log contains **3 errors** (all other 397 lines are INFO):
 
-- #82 – voluptates eum voluptas et dicta
-- #84 – sunt veritatis ut voluptate
-...
-- #100 – excepturi a et neque qui expedita vel voluptate
-  [ main conversation read 722 input tokens ]
-you: How many does user 3 have finished?
-  [ delegating: Look at user 3's to-do list. Count how many of their to-dos are marked as finished/completed, and report that count (also give the total number of to-dos user 3 has). ]
-  [ subagent read 8666 input tokens ]
-model: User 3 has finished 7 to-dos (out of 20 total).
-  [ main conversation read 1007 input tokens ]
+| Line | Request | Error |
+|---|---|---|
+| 88 | 1087 | payment failed for order 5521 |
+| 204 | 1203 | database connection lost |
+| 342 | 1341 | payment failed for order 5588 |
+
+So: two payment failures and one lost database connection. No timestamps are recorded in the file.
+  [ main conversation read 800 input tokens ]
+you: How many lines in server.log are INFO?
+model: **397** lines are INFO (out of 400 total).
+  [ main conversation read 904 input tokens ]
 you: Thanks!
-model: You're welcome! Let me know if you need anything else.
-  [ main conversation read 1036 input tokens ]
+model: You're welcome! Let me know if you need anything else from server.log.
+  [ main conversation read 988 input tokens ]
 you: quit
 ```
 
-Both answers are right; you can check them against the list in Python. The subagent read over 8,000 tokens for each question, while the main conversation stayed near 1,000.
-
-Use a subagent for a job that reads much more than it returns: searching through files, reading a long document, going through a big list. Do not use one for small jobs. Each subagent costs at least two more requests, and it knows nothing except the task it is given, so the main model has to write that task well. Watch the `delegating` lines: when a subagent gives a poor answer, the task it was given is the first place to look.
+Use a subagent for a job that reads much more than it returns: searching through files, reading a long document, going through a big log. Do not use one for small jobs. Each subagent costs at least two more requests, and it knows nothing except the task it is given, so the main model has to write that task well. Watch the `delegating` lines: when a subagent gives a poor answer, the task it was given is the first place to look.
 
 A subagent can also have a different system message, different tools, even a different model from the main conversation: a cheap fast model for reading, a careful one for the conversation. In Part 3, both sides become loops, and a subagent becomes a full agent of its own.
 
@@ -379,9 +457,9 @@ Coding agents such as Claude Code and opencode work this way for background suba
 
 ## Exercise
 
-1. In `17_subagent_chat.py`, ask two questions about different users. Does the main conversation's input grow by the size of the list each time, or only by the answers?
+1. In `17_subagent_chat.py`, ask three questions about `server.log`, such as how many `INFO` lines it has. Does the main conversation's input grow by the size of the log each time, or only by the answers?
 2. Change the subagent's system message to make it answer in Telugu, and ask a question. What language does the main model reply in, and why?
-3. Ask the main model a question that needs the to-do list and the current time. What happens with only the `delegate` tool?
+3. Ask the main model to write the three errors to a file called `errors.txt`. What happens with only the `delegate` tool, and which tool would you give the main model to fix that?
 4. Give the subagent's `chat` a different model, by setting `"model"` to another name from OpenRouter, and compare the answers.
 
 ## Left out on purpose
@@ -393,11 +471,11 @@ We didn't cover running several subagents at once, each on its own part of a job
 **The subagent's answer is wrong or off the point.**
 Print the task it was given. The subagent sees only that text, so if the task leaves something out, the subagent cannot know it.
 
-**The main model reads the list itself.**
-It cannot, unless `get_todos` is in the main conversation's tools. Check that the main conversation is given only `delegate_tool`.
+**The main model reads the file itself.**
+It cannot, unless `read_file` is in the main conversation's tools. Check that the main conversation is given only `delegate_tool`.
 
-**`requests.exceptions.ConnectionError` from `get_todos`.**
-The practice server could not be reached. Check your internet connection and try again.
+**`Error: [Errno 2] No such file or directory`.**
+`workspace/server.log` does not exist yet. Run the notebook's first cells, which write it, and run the program from the `src` folder.
 
 ---
 

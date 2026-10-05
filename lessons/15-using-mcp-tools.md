@@ -8,7 +8,7 @@ The model does not know or care where a tool lives. It sees the same `tools` lis
 
 ## Try it
 
-In the `src` folder, start a notebook called `15_using_mcp_tools`. This lesson uses the two servers from Lesson 14, `14_clock_server.py` and `14_notes_server.py`. In the first cell:
+In the `src` folder, start a notebook called `15_using_mcp_tools`. This lesson uses the two servers from Lesson 14, `14_files_server.py` and `14_time_server.py`. In the first cell:
 
 ```python
 import json
@@ -43,13 +43,12 @@ def chat(messages, settings):
 Lesson 14 typed each message out by hand. Wrap that up in two functions: `rpc` sends a request to a server and returns the result of its reply, and `connect` starts a server and says hello:
 
 ```python
-request_id = 0
+counter = {"requests": 0}
 
 
 def rpc(server, method, params):
-    global request_id
-    request_id = request_id + 1
-    message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+    counter["requests"] = counter["requests"] + 1
+    message = {"jsonrpc": "2.0", "id": counter["requests"], "method": method, "params": params}
     server.stdin.write(json.dumps(message) + "\n")
     server.stdin.flush()
     return json.loads(server.stdout.readline())["result"]
@@ -72,17 +71,21 @@ def connect(script):
     return server
 ```
 
-Each request to a server needs its own `id`, so `rpc` counts them in `request_id`. `global request_id` lets the function change that variable, which lives outside it.
+Each request to a server needs its own `id`, so `rpc` counts them. The count lives in a dictionary outside the function, because a function can change what is inside a dictionary that was made outside it.
 
 ### From MCP tools to model tools
 
-Connect to the clock server and list its tools. An MCP tool has a `name`, a `description` and an `inputSchema`; a tool for the model needs the same three things, arranged as in Lesson 12. Turn one into the other:
+Make sure there is a file to read, then connect to the files server and list its tools. An MCP tool has a `name`, a `description` and an `inputSchema`; a tool for the model needs the same three things, arranged as in Lesson 12. Turn one into the other:
 
 ```python
-clock = connect("14_clock_server.py")
+os.makedirs("workspace", exist_ok=True)
+with open("workspace/meeting.txt", "w") as file:
+    file.write("Shop meeting, Friday\nWe agreed to open on Sundays.\nRavi will order the new signboard by Friday.\nRent goes up next month.\n")
+
+files_server = connect("14_files_server.py")
 
 tools = []
-for tool in rpc(clock, "tools/list", {})["tools"]:
+for tool in rpc(files_server, "tools/list", {})["tools"]:
     tools.append({
         "type": "function",
         "function": {
@@ -92,7 +95,7 @@ for tool in rpc(clock, "tools/list", {})["tools"]:
         },
     })
 
-print(json.dumps(tools[0], indent=2))
+print(json.dumps(tools[1], indent=2))
 ```
 
 You see:
@@ -101,20 +104,20 @@ You see:
 {
   "type": "function",
   "function": {
-    "name": "get_current_time",
-    "description": "Get the current date and time in a time zone, given as an IANA name such as Asia/Kolkata.",
+    "name": "read_file",
+    "description": "Read a text file from the workspace folder and return its contents. Use this whenever the user asks about a file. The path is the file's name, such as notes.txt.",
     "parameters": {
       "properties": {
-        "timezone": {
-          "title": "Timezone",
+        "path": {
+          "title": "Path",
           "type": "string"
         }
       },
       "required": [
-        "timezone"
+        "path"
       ],
       "type": "object",
-      "title": "get_current_timeArguments"
+      "title": "read_fileArguments"
     }
   }
 }
@@ -142,15 +145,15 @@ def run_tool(server, call):
 The same round trip as in Lesson 13, with `run_tool` now sending each request to the server:
 
 ```python
-messages = [{"role": "user", "content": "What time is it in Tokyo and in London?"}]
+messages = [{"role": "user", "content": "What is in meeting.txt? Summarise it in one line."}]
 
 data = chat(messages, {"tools": tools})
 message = data["choices"][0]["message"]
 messages.append(message)
 
 for call in message["tool_calls"]:
-    result = run_tool(clock, call)
-    print(call["function"]["name"], call["function"]["arguments"], "->", result)
+    result = run_tool(files_server, call)
+    print(call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "))
     messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
 
 data = chat(messages, {"tools": tools})
@@ -160,20 +163,14 @@ print(data["choices"][0]["message"]["content"])
 You see something like:
 
 ```
-get_current_time {"timezone": "Asia/Tokyo"} -> Sunday 04 October 2026, 17:51
-get_current_time {"timezone": "Europe/London"} -> Sunday 04 October 2026, 09:51
-Here's the current time in both cities:
-
-- **Tokyo** (Asia/Tokyo): Sunday, 04 October 2026, 17:51 (5:51 PM)
-- **London** (Europe/London): Sunday, 04 October 2026, 09:51 (9:51 AM)
-
-Tokyo is 8 hours ahead of London.
+read_file {"path":"meeting.txt"} -> Shop meeting, Friday We agreed to open o
+**meeting.txt:** A Friday shop meeting where they agreed to open on Sundays, Ravi will order a new signboard by Friday, and rent is going up next month.
 ```
 
-The model asked for the same tools with the same arguments as in Lesson 13. It cannot tell that they ran in another program.
+The model asked for the same tool with the same arguments as in Lesson 13. It cannot tell that the tool ran in another program.
 
 ```python
-clock.terminate()
+files_server.terminate()
 ```
 
 ## Build it
@@ -195,13 +192,12 @@ api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-request_id = 0
+counter = {"requests": 0}
 
 
 def rpc(server, method, params):
-    global request_id
-    request_id = request_id + 1
-    message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+    counter["requests"] = counter["requests"] + 1
+    message = {"jsonrpc": "2.0", "id": counter["requests"], "method": method, "params": params}
     server.stdin.write(json.dumps(message) + "\n")
     server.stdin.flush()
     return json.loads(server.stdout.readline())["result"]
@@ -226,7 +222,7 @@ def connect(script):
 
 tools = []
 server_for = {}
-for script in ["14_clock_server.py", "14_notes_server.py"]:
+for script in ["14_files_server.py", "14_time_server.py"]:
     server = connect(script)
     for tool in rpc(server, "tools/list", {})["tools"]:
         tools.append({
@@ -278,7 +274,7 @@ while True:
     if message.get("tool_calls"):
         for call in message["tool_calls"]:
             result = run_tool(call)
-            print("  [", call["function"]["name"], call["function"]["arguments"], "->", result, "]")
+            print("  [", call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "), "]")
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
         message = chat(messages)["choices"][0]["message"]
         messages.append(message)
@@ -301,28 +297,31 @@ uv run 15_mcp_chat.py
 A session looks something like:
 
 ```
-Tools: get_current_time, days_between, add_note, list_notes
-you: Remember that I need to buy milk.
-  [ add_note {"text":"Buy milk"} -> Saved. There are now 1 notes. ]
-model: Saved "Buy milk" to your notes.
+Tools: list_files, read_file, write_file, get_current_time
+you: What is in meeting.txt? One line.
+  [ read_file {"path": "meeting.txt"} -> Shop meeting, Friday We agreed to open o ]
+model: meeting.txt contains meeting notes: a Friday shop meeting where they agreed to open on Sundays, Ravi will order the new signboard by Friday, and rent goes up next month.
 you: What time is it in Kolkata?
-  [ get_current_time {"timezone":"Asia/Kolkata"} -> Sunday 04 October 2026, 14:22 ]
-model: It's Sunday, 4 October 2026, 2:22 PM in Kolkata.
-you: What notes do I have?
-  [ list_notes {} -> Buy milk ]
-model: You have one note: "Buy milk."
+  [ get_current_time {"timezone": "Asia/Kolkata"} -> Monday 05 October 2026, 20:22 ]
+model: It's 8:22 PM on Monday, October 5, 2026 in Kolkata.
+you: Save a file todo.txt with: call Ravi, pay rent.
+  [ write_file {"path": "todo.txt", "content": "call Ravi, pay rent"} -> Wrote 19 characters to todo.txt ]
+model: Saved todo.txt with "call Ravi, pay rent".
+you: What files do I have?
+  [ list_files {} -> meeting.txt todo.txt ]
+model: You have two files: meeting.txt and todo.txt.
 you: quit
 ```
 
-Two servers, four tools, one model, and the model picked the right tool each time.
+Two servers, four tools, one model, and the model picked the right tool each time, whichever server it lived on.
 
 MCP changes where tools live, not how the model uses them, and that is its value: anyone can write a server, and every MCP client can use it without writing a schema or a function. The cost is the one from Lesson 12, multiplied. Every tool of every connected server is described in every request, whether the task needs it or not. Connect the servers a task needs, not every server you have.
 
 ## Exercise
 
-1. Ask `15_mcp_chat.py` to save a note with today's date in it. How many rounds of tools does that need, and what does the program do?
+1. Ask `15_mcp_chat.py` to write a file called `today.txt` that says what the date is in Kolkata. How many rounds of tools does that need, and what does the program do?
 2. Count the input tokens of a request with all four tools, as in Lesson 12. How many does each tool add?
-3. Start `15_mcp_chat.py`, save a note, quit, and start it again. Does the model still find the note? Why?
+3. Start `15_mcp_chat.py`, save a file, quit, and start it again. Does the model still find the file? Why?
 4. Write a third server with a tool of your own, and add it to the list of scripts in `15_mcp_chat.py`.
 
 ## Left out on purpose
@@ -332,7 +331,7 @@ We didn't use the client side of the `mcp` package, which does what `rpc` and `c
 ## Stuck?
 
 **`FileNotFoundError` or the program hangs at start.**
-The program looks for `14_clock_server.py` and `14_notes_server.py` in the folder it runs from. Run it from the `src` folder, where the servers are.
+The program looks for `14_files_server.py` and `14_time_server.py` in the folder it runs from. Run it from the `src` folder, where the servers are.
 
 **`KeyError: 'result'`.**
 The server replied with an `error` instead of a `result`, for example because the method name is misspelled. Print the reply to read it.

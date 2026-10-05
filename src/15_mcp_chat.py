@@ -12,13 +12,12 @@ api_key = os.environ["OPENROUTER_API_KEY"]
 model = os.environ["OPENROUTER_MODEL"]
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
-request_id = 0
+counter = {"requests": 0}
 
 
 def rpc(server, method, params):
-    global request_id
-    request_id = request_id + 1
-    message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
+    counter["requests"] = counter["requests"] + 1
+    message = {"jsonrpc": "2.0", "id": counter["requests"], "method": method, "params": params}
     server.stdin.write(json.dumps(message) + "\n")
     server.stdin.flush()
     return json.loads(server.stdout.readline())["result"]
@@ -43,7 +42,7 @@ def connect(script):
 
 tools = []
 server_for = {}
-for script in ["14_clock_server.py", "14_notes_server.py"]:
+for script in ["14_files_server.py", "14_time_server.py"]:
     server = connect(script)
     for tool in rpc(server, "tools/list", {})["tools"]:
         tools.append({
@@ -95,7 +94,7 @@ while True:
     if message.get("tool_calls"):
         for call in message["tool_calls"]:
             result = run_tool(call)
-            print("  [", call["function"]["name"], call["function"]["arguments"], "->", result, "]")
+            print("  [", call["function"]["name"], call["function"]["arguments"], "->", result[:40].replace("\n", " "), "]")
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
         message = chat(messages)["choices"][0]["message"]
         messages.append(message)

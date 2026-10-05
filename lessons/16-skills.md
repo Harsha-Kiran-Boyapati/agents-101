@@ -203,7 +203,7 @@ Figures:
 
 The model saw a rupee amount, matched it to the description of `indian-numbers`, loaded it, and followed it: lakhs and crores, ₹ in front, words in brackets.
 
-Check the profit, though. 12345678 minus 4567890 is 7777788, and this run got it wrong. Without the skill, the same model got it right. A skill shapes how the model writes; it does not make its arithmetic reliable. For sums that must be right, give the model a tool that does them, as `days_between` did for dates in Lesson 13. Now some meeting notes:
+Check the profit, though. 12345678 minus 4567890 is 7777788, and this run got it wrong. Without the skill, the same model got it right. A skill shapes how the model writes; it does not make its arithmetic reliable. For sums that must be right, give the model a tool that does them, with Python doing the arithmetic. Now some meeting notes:
 
 ```python
 ask({"role": "user", "content": "Write these notes up as minutes: we agreed to open on Sundays, Ravi will order the new signboard by Friday, rent goes up next month."})
